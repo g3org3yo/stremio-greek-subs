@@ -1,5 +1,7 @@
 # Ελληνικοί Υπότιτλοι για το Stremio — Greek Subs (αυτόματοι υπότιτλοι)
 
+[![release](https://img.shields.io/github/v/release/g3org3yo/stremio-greek-subs?label=download)](https://github.com/g3org3yo/stremio-greek-subs/releases/latest)
+
 Βρίσκει υπότιτλους για ό,τι βλέπεις στο Stremio και, όταν δεν υπάρχει **πραγματικός**
 ελληνικός, μεταφράζει τον αγγλικό αυτόματα στα ελληνικά. Τρέχει μόνο στον υπολογιστή
 σου (`127.0.0.1`) — τίποτα δεν εκτίθεται στο δίκτυο.
