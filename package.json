@@ -1,6 +1,6 @@
 {
   "name": "stremio-greek-subs",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Τοπικό Stremio addon για ελληνικούς υπότιτλους (greek subs): έτοιμοι από SubDL, αλλιώς αυτόματη μετάφραση των αγγλικών",

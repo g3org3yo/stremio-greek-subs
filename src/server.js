@@ -5,7 +5,7 @@ import { listOutput, readOutput } from './output.js';
 
 const MANIFEST = {
   id: 'org.local.greek-subs-auto',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'Ελληνικοί Υπότιτλοι (Greek Subs)',
   description:
     'Βρίσκει ελληνικούς υπότιτλους. Αν δεν υπάρχουν, μεταφράζει αυτόματα τους αγγλικούς μία φορά και τους κρατά στη μνήμη. ' +

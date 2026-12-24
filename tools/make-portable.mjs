@@ -13,7 +13,7 @@ const OUT = join(OUT_DIR, 'Stremio-Greek-Subs-portable.zip');
 // Το όνομα του φακέλου μέσα στο zip μένει ASCII: ελληνικά ονόματα σε zip
 // εμφανίζονται αλλοιωμένα σε μερικούς αποσυμπιεστές.
 const INNER = 'Stremio-Greek-Subs';
-const SKIP_DIRS = new Set(['.git', 'cache', '.cache', 'output', 'dist', '.superpowers', 'logs', '.partial']);
+const SKIP_DIRS = new Set(['.git', 'cache', '.cache', 'output', 'dist', '.superpowers', 'logs', '.partial', 'node']);
 const SKIP_FILES = new Set(['.env']);
 
 function collect(dir, acc = []) {
