@@ -89,20 +89,37 @@ function esc(value) {
   );
 }
 
+function kb(bytes) {
+  const n = Math.round((bytes ?? 0) / 1024);
+  return n >= 1024 ? `${(n / 1024).toFixed(1)} MB` : `${n} KB`;
+}
+
+// Η σελίδα είναι εντελώς αυτόνομη (ένα αρχείο, χωρίς εξωτερικά fonts/JS) επειδή
+// τρέχει τοπικά στο 127.0.0.1 — ίσως και χωρίς internet. Σχεδιασμός: Stripe-inspired
+// (ινδικό CTA, navy μελάνι, κάρτες με hairline περιγράμματα, pill κουμπιά, tabular
+// αριθμούς) με αυτόματο dark mode μέσω prefers-color-scheme.
 function page(config, orchestrator, jobs, cache, logFile, origin, outputFiles = []) {
   const status = orchestrator.status();
   const entries = cache.list().slice(0, 20);
   const pendingJobs = status.jobs.filter((j) => j.state === 'queued' || j.state === 'running');
   const failed = status.jobs.filter((j) => j.state === 'failed');
   const quota = status.translation;
+  const manifestUrl = `${origin}/manifest.json`;
+
+  const kindBadge = (kind) =>
+    kind === 'ai-translation'
+      ? '<span class="badge b-tr">μετάφραση</span>'
+      : kind === 'provider'
+        ? '<span class="badge b-ok">έτοιμος</span>'
+        : '<span class="badge b-src">πηγή</span>';
 
   const rows = entries
-    .map((e) => {
-      const kind = e.kind === 'ai-translation' ? 'μετάφραση' : e.kind === 'provider' ? 'έτοιμος' : 'πηγή';
-      return `<tr><td><code>${e.key}</code></td><td>${kind}</td><td>${e.releaseName ?? '—'}</td><td>${Math.round(
-        (e.bytes ?? 0) / 1024,
-      )} KB</td></tr>`;
-    })
+    .map(
+      (e) =>
+        `<tr><td><code>${esc(e.key)}</code></td><td>${kindBadge(e.kind)}</td><td>${esc(
+          e.releaseName ?? '—',
+        )}</td><td class="num">${kb(e.bytes)}</td></tr>`,
+    )
     .join('');
 
   // Ο φάκελος output/ υπάρχει για έναν λόγο: να ανεβάσει ο χρήστης τα αρχεία σε
@@ -111,46 +128,161 @@ function page(config, orchestrator, jobs, cache, logFile, origin, outputFiles = 
     .slice(0, 25)
     .map(
       (f) =>
-        `<tr><td><a href="/output/${encodeURIComponent(f.name)}">${esc(f.name)}</a></td><td>${Math.round(
-          (f.bytes ?? 0) / 1024,
-        )} KB</td><td>${esc(String(f.modified ?? '').slice(0, 16).replace('T', ' '))}</td></tr>`,
+        `<tr><td><a class="file" href="/output/${encodeURIComponent(f.name)}">⬇&nbsp; ${esc(f.name)}</a></td><td class="num">${kb(
+          f.bytes,
+        )}</td><td class="num">${esc(String(f.modified ?? '').slice(0, 16).replace('T', ' '))}</td></tr>`,
     )
     .join('');
 
-  const logLines = tailLog(logFile, 25).map((l) => `<div class="log">${l.replace(/[<>&]/g, '')}</div>`).join('');
+  const logLines = tailLog(logFile, 25)
+    .map((l) => esc(l))
+    .join('\n');
 
   return `<!doctype html>
-<html lang="el"><meta charset="utf-8"><title>Ελληνικοί Υπότιτλοι (Greek Subs)</title>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Η σελίδα ανανεώνεται μόνη της: οι μεταφράσεις τρέχουν στο παρασκήνιο. -->
+<meta http-equiv="refresh" content="30">
+<title>Ελληνικοί Υπότιτλοι (Greek Subs)</title>
 <style>
-  body{font:15px/1.6 system-ui,sans-serif;max-width:1000px;margin:2rem auto;padding:0 1rem;color:#111}
-  code{background:#f2f2f2;padding:.1rem .3rem;border-radius:3px}
-  table{border-collapse:collapse;width:100%;margin:.5rem 0 1.5rem}
-  td,th{border-bottom:1px solid #ddd;padding:.35rem .5rem;text-align:left;font-size:14px}
-  .log{font:12px/1.5 ui-monospace,monospace;color:#444;white-space:pre-wrap}
-  .box{background:#f6f6f6;border-radius:8px;padding:.8rem 1rem;margin:1rem 0}
-  a.install{display:inline-block;background:#2b6cb0;color:#fff;padding:.6rem 1rem;border-radius:6px;text-decoration:none}
+  *{box-sizing:border-box}
+  :root{
+    --primary:#533afd;--primary-deep:#4434d4;
+    --ink:#0d253d;--ink-2:#273951;--mute:#64748d;
+    --canvas:#ffffff;--canvas-soft:#f6f9fc;--hairline:#e3e8ee;
+    --shadow:0 1px 3px rgba(0,55,112,.08);
+    --ok:#0e9f6e;--warn:#b45309;--err:#dc2626;
+    --term-bg:#0d253d;--term-ink:#c7d4e8;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --primary:#7a6bff;--primary-deep:#8f80ff;
+      --ink:#e6eaf2;--ink-2:#c2cadb;--mute:#8b96ad;
+      --canvas:#141a2a;--canvas-soft:#1a2136;--hairline:#26304a;
+      --shadow:0 1px 3px rgba(0,0,0,.35);
+      --term-bg:#0a0f1c;--term-ink:#aab8d0;
+    }
+  }
+  body{margin:0;font:15px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--canvas-soft);color:var(--ink);font-feature-settings:'tnum'}
+  .wrap{max-width:960px;margin:0 auto;padding:40px 20px 56px}
+  .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:10px}
+  h1{font-size:34px;font-weight:300;letter-spacing:-.8px;line-height:1.15;margin:0 0 8px}
+  h1 .sub{color:var(--mute);font-size:.55em;font-weight:300;letter-spacing:0}
+  .lede{color:var(--ink-2);margin:0 0 28px;max-width:64ch}
+  h2{font-size:18px;font-weight:500;letter-spacing:-.2px;margin:34px 0 10px}
+  .card{background:var(--canvas);border:1px solid var(--hairline);border-radius:12px;box-shadow:var(--shadow);padding:20px 24px}
+  .install{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .card-title{font-weight:600;margin-bottom:4px}
+  .hint{color:var(--mute);font-size:13px;margin:0}
+  .install-actions{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-block;background:var(--primary);color:#fff;border:1px solid transparent;padding:9px 18px;border-radius:999px;font-size:14px;font-family:inherit;text-decoration:none;cursor:pointer;transition:background .15s}
+  .btn:hover{background:var(--primary-deep)}
+  .btn.ghost{background:transparent;color:var(--primary);border-color:var(--primary)}
+  .btn.ghost:hover{background:rgba(83,58,253,.08)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:20px 0}
+  .stat{background:var(--canvas);border:1px solid var(--hairline);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+  .stat-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+  .stat-value{font-size:28px;font-weight:300;letter-spacing:-.5px;margin-top:2px}
+  .stat-value.warn{color:var(--warn)}.stat-value.err{color:var(--err)}
+  .stat-sub{font-size:12px;color:var(--mute);margin-top:2px;word-break:break-all}
+  .meta-row{display:flex;gap:8px 24px;flex-wrap:wrap;font-size:13px;color:var(--ink-2)}
+  .meta-row b{font-weight:600;color:var(--ink)}
+  .table-card{padding:4px 0;overflow-x:auto}
+  table{border-collapse:collapse;width:100%}
+  th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);text-align:left;font-weight:500;padding:12px 16px 8px;border-bottom:1px solid var(--hairline)}
+  td{padding:9px 16px;border-bottom:1px solid var(--hairline);font-size:14px}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover td{background:var(--canvas-soft)}
+  th.num,td.num{text-align:right}
+  code{background:var(--canvas-soft);border:1px solid var(--hairline);padding:.1rem .35rem;border-radius:4px;font-size:.85em}
+  .badge{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .b-tr{background:rgba(83,58,253,.13);color:var(--primary)}
+  .b-ok{background:rgba(14,159,110,.13);color:var(--ok)}
+  .b-src{background:rgba(100,116,141,.16);color:var(--mute)}
+  a.file{color:var(--ink);text-decoration:none}
+  a.file:hover{color:var(--primary)}
+  .empty{color:var(--mute);text-align:center;padding:18px 16px}
+  .terminal{background:var(--term-bg);color:var(--term-ink);border-radius:12px;padding:16px 18px;font:12px/1.6 ui-monospace,'Cascadia Mono',Consolas,monospace;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow:auto}
+  footer{margin-top:44px;font-size:12px;color:var(--mute);text-align:center}
+  .muted{color:var(--mute);font-weight:300}
 </style>
-<h1>Ελληνικοί Υπότιτλοι για Stremio <span style="font-size:.7em;font-weight:400">(Greek Subs)</span></h1>
-<div class="box">
-  <p><b>Εγκατάσταση:</b> <a class="install" href="stremio://${origin.replace(/^https?:\/\//, '')}/manifest.json">Άνοιγμα στο Stremio</a></p>
-  <p>Χειροκίνητα, βάλε αυτό το URL στο Stremio → Πρόσθετα: <code>${origin}/manifest.json</code></p>
-  <p><b>Πηγές:</b> ${status.translation.engines.join(', ') || 'καμία'} ·
-     <b>Ελληνικοί έτοιμοι:</b> ${entries.filter((e) => e.kind === 'provider').length} ·
-     <b>Μεταφράσεις:</b> ${entries.filter((e) => e.kind === 'ai-translation').length}</p>
-  <p><b>Σε εξέλιξη:</b> ${pendingJobs.length}${pendingJobs.length ? ` (${pendingJobs.map((j) => j.key).join(', ')})` : ''}
-     · <b>Αποτυχίες:</b> ${failed.length}${failed.length ? ` (${failed.map((j) => j.message).join(' | ')})` : ''}</p>
-  <p><b>Μηχανές εκτός ορίου:</b> ${quota.exhausted.join(', ') || 'καμία'} · <b>Cache:</b> ${cache.stats().count} αρχεία</p>
-  <p><b>Έτοιμα για upload:</b> ${outputFiles.length} αρχεία στο <code>${esc(config.outputDir)}</code></p>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Stremio addon · τοπικός διακομιστής</div>
+    <h1>Ελληνικοί Υπότιτλοι <span class="sub">για Stremio (Greek Subs)</span></h1>
+    <p class="lede">Πραγματικοί ελληνικοί από το SubDL — αλλιώς αυτόματη μετάφραση των αγγλικών. Όλα τρέχουν στον υπολογιστή σου, τίποτα δεν φεύγει στο διαδίκτυο.</p>
+  </header>
+
+  <section class="card install">
+    <div>
+      <div class="card-title">Εγκατάσταση στο Stremio</div>
+      <p class="hint">Άνοιξε το στο Stremio, ή βάλε χειροκίνητα το URL στα Πρόσθετα:<br><code>${esc(manifestUrl)}</code></p>
+    </div>
+    <div class="install-actions">
+      <a class="btn" href="stremio://${esc(origin.replace(/^https?:\/\//, ''))}/manifest.json">Άνοιγμα στο Stremio</a>
+      <button class="btn ghost copy" data-copy="${esc(manifestUrl)}">Αντιγραφή URL</button>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><div class="stat-label">Έτοιμοι ελληνικοί</div><div class="stat-value">${entries.filter((e) => e.kind === 'provider').length}</div></div>
+    <div class="stat"><div class="stat-label">Μεταφράσεις</div><div class="stat-value">${entries.filter((e) => e.kind === 'ai-translation').length}</div></div>
+    <div class="stat"><div class="stat-label">Σε εξέλιξη</div><div class="stat-value ${pendingJobs.length ? 'warn' : ''}">${pendingJobs.length}</div>${pendingJobs.length ? `<div class="stat-sub">${pendingJobs.map((j) => esc(j.key)).join(', ')}</div>` : ''}</div>
+    <div class="stat"><div class="stat-label">Αποτυχίες</div><div class="stat-value ${failed.length ? 'err' : ''}">${failed.length}</div>${failed.length ? `<div class="stat-sub">${failed.map((j) => esc(j.message)).join(' · ')}</div>` : ''}</div>
+    <div class="stat"><div class="stat-label">Cache</div><div class="stat-value">${cache.stats().count}</div><div class="stat-sub">αρχεία στη μνήμη</div></div>
+  </section>
+
+  <section class="card">
+    <div class="meta-row">
+      <span><b>Πηγές:</b> ${esc(status.translation.engines.join(', ') || 'καμία')}</span>
+      <span><b>Μηχανές εκτός ορίου:</b> ${esc(quota.exhausted.join(', ') || 'καμία')}</span>
+      <span><b>Έτοιμα για upload:</b> ${outputFiles.length} αρχεία στο <code>${esc(config.outputDir)}</code></span>
+    </div>
+  </section>
+
+  <h2>Πρόσφατοι υπότιτλοι</h2>
+  <div class="card table-card">
+    <table>
+      <thead><tr><th>Κλειδί</th><th>Είδος</th><th>Πηγή</th><th class="num">Μέγεθος</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4" class="empty">τίποτα ακόμα — παίξε κάτι στο Stremio και άνοιξε το μενού υποτίτλων</td></tr>'}</tbody>
+    </table>
+  </div>
+
+  <h2>Έτοιμοι για upload <span class="muted">output/</span></h2>
+  <p class="hint">Όνομα ίδιο με το αρχείο του βίντεο + <code>-Greek</code>. Πάτησε ένα για κατέβασμα, μετά ανέβασέ το όπου θέλεις.</p>
+  <div class="card table-card">
+    <table>
+      <thead><tr><th>Αρχείο</th><th class="num">Μέγεθος</th><th class="num">Πότε</th></tr></thead>
+      <tbody>${outputRows || '<tr><td colspan="3" class="empty">τίποτα ακόμα — οι έτοιμοι υπότιτλοι εμφανίζονται εδώ</td></tr>'}</tbody>
+    </table>
+  </div>
+
+  <h2>Τελευταίες γραμμές log</h2>
+  <div class="terminal">${logLines || '—'}</div>
+
+  <footer>Τρέχει τοπικά στο 127.0.0.1 — ο διακομιστής σβήνει μαζί με τον υπολογιστή σου, τίποτα δεν εκτίθεται στο δίκτυο.</footer>
 </div>
-<h2>Πρόσφατοι υπότιτλοι</h2>
-<table><tr><th>Κλειδί</th><th>Είδος</th><th>Πηγή</th><th>Μέγεθος</th></tr>${rows || '<tr><td colspan="4">τίποτα ακόμα</td></tr>'}</table>
-<h2>Έτοιμοι για upload <code>output/</code></h2>
-<p>Όνομα ίδιο με το αρχείο του βίντεο + <code>-Greek</code>. Πάτησε ένα για κατέβασμα, μετά ανέβασέ το όπου θέλεις.</p>
-<table><tr><th>Αρχείο</th><th>Μέγεθος</th><th>Πότε</th></tr>${
-    outputRows || '<tr><td colspan="3">τίποτα ακόμα — παίξε κάτι στο Stremio και άνοιξε το μενού υποτίτλων</td></tr>'
-  }</table>
-<h2>Τελευταίες γραμμές log</h2>
-${logLines || '<div class="log">—</div>'}
+<script>
+  document.querySelectorAll('.copy').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const t = b.dataset.copy;
+      let ok = false;
+      try { await navigator.clipboard.writeText(t); ok = true; } catch {}
+      if (!ok) {
+        const ta = document.createElement('textarea');
+        ta.value = t; document.body.appendChild(ta); ta.select();
+        ok = document.execCommand('copy'); ta.remove();
+      }
+      b.textContent = ok ? '✓ Αντιγράφηκε' : 'Αποτυχία αντιγραφής';
+      setTimeout(() => { b.textContent = 'Αντιγραφή URL'; }, 1600);
+    }),
+  );
+</script>
+</body>
 </html>`;
 }
 
