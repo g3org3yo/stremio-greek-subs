@@ -10,3 +10,4 @@ logs/
 npm-debug.log*
 dist/
 docs/superpowers/
+node/
